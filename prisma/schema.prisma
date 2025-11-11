@@ -1,0 +1,181 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model TrafficLocation {
+  id              String   @id @default(cuid())
+  name            String
+  latitude        Float
+  longitude       Float
+  address         String?
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  trafficReadings TrafficReading[]
+  incidents       Incident[]
+  routeSegments   RouteSegment[]
+  userAlerts      UserAlert[]
+  
+  @@map("traffic_locations")
+}
+
+model TrafficReading {
+  id                String   @id @default(cuid())
+  locationId        String
+  congestionLevel   Int      // 0-100 percentage
+  averageSpeed      Float    // km/h
+  vehicleCount      Int?
+  weatherCondition  String?  // sunny, rainy, cloudy, etc.
+  timestamp         DateTime @default(now())
+  
+  location          TrafficLocation @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  
+  @@map("traffic_readings")
+}
+
+model Incident {
+  id          String      @id @default(cuid())
+  locationId  String
+  type        IncidentType
+  severity    Severity    // low, medium, high, critical
+  description String
+  isResolved  Boolean     @default(false)
+  reportedAt  DateTime    @default(now())
+  resolvedAt  DateTime?
+  
+  location    TrafficLocation @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  
+  @@map("incidents")
+}
+
+model Route {
+  id          String   @id @default(cuid())
+  name        String
+  startPoint  String
+  endPoint    String
+  distance    Float    // km
+  baseTime    Int      // minutes in normal conditions
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  segments    RouteSegment[]
+  alternatives RouteAlternative[]
+  
+  @@map("routes")
+}
+
+model RouteSegment {
+  id         String   @id @default(cuid())
+  routeId    String
+  locationId String
+  order      Int
+  distance   Float    // km
+  
+  route      Route          @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  location   TrafficLocation @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  
+  @@map("route_segments")
+}
+
+model RouteAlternative {
+  id             String   @id @default(cuid())
+  routeId        String
+  name           String
+  distance       Float    // km
+  estimatedTime  Int      // minutes
+  trafficLevel   String   // low, medium, high
+  incidents      Int      @default(0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  
+  route          Route @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  
+  @@map("route_alternatives")
+}
+
+model TelegramUser {
+  id           String   @id @default(cuid())
+  telegramId   String   @unique
+  username     String?
+  firstName    String?
+  lastName     String?
+  isActive     Boolean  @default(true)
+  subscribedAt DateTime @default(now())
+  lastActive   DateTime @default(now())
+  
+  alerts       UserAlert[]
+  
+  @@map("telegram_users")
+}
+
+model UserAlert {
+  id         String   @id @default(cuid())
+  userId     String
+  locationId String?
+  alertType  AlertType
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  
+  user       TelegramUser  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  location   TrafficLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  
+  @@map("user_alerts")
+}
+
+model TrafficPrediction {
+  id              String   @id @default(cuid())
+  locationId      String
+  predictedLevel  Int      // 0-100 percentage
+  predictedSpeed  Float    // km/h
+  confidence      Float    // 0-1 confidence score
+  predictionFor   DateTime // future timestamp
+  createdAt       DateTime @default(now())
+  
+  @@map("traffic_predictions")
+}
+
+enum IncidentType {
+  ACCIDENT
+  CONSTRUCTION
+  WEATHER
+  SPECIAL_EVENT
+  ROAD_CLOSURE
+  HEAVY_TRAFFIC
+  VEHICLE_BREAKDOWN
+}
+
+enum Severity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AlertType {
+  TRAFFIC_UPDATE
+  INCIDENT_ALERT
+  ROUTE_RECOMMENDATION
+  DAILY_DIGEST
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
